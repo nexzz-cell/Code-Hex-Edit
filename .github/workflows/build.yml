@@ -1,0 +1,48 @@
+name: Build CodeEditor
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak zip
+        run: unzip -oq CodeEditorFix_v67.zip -d work
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.2' }
+      - name: Build APK
+        working-directory: work/CodeEditorFix
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CodeEditor-Android-HP-Tablet
+          path: work/CodeEditorFix/app/build/outputs/apk/debug/*.apk
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak zip
+        run: unzip -oq CodeEditorFix_v67.zip -d work
+      - name: Buat project Xcode
+        working-directory: work/ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build IPA (tanpa tanda tangan)
+        working-directory: work/ios
+        run: |
+          xcodebuild -project CodeEditor.xcodeproj -scheme CodeEditor -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -r build/Build/Products/Release-iphoneos/CodeEditor.app Payload/
+          zip -qr CodeEditor-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CodeEditor-iOS-iPad
+          path: work/ios/CodeEditor-unsigned.ipa
